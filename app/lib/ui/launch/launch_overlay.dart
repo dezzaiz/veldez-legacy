@@ -1,7 +1,7 @@
 // 启动画面: the layer over the whole app at a cold start (lib/launch/launch_state.dart has the
-// story). Its first frame is the system's launch picture redrawn pixel for pixel; then a small
-// whale leaps out of the water and becomes the mark (lib/launch/whale_motion.dart), or the user's
-// own launch screen fades in and plays once. Once that has played and the app is usable, the whole
+// story). Its first frame is the system's launch picture redrawn pixel for pixel; then the Veldez
+// mark draws itself in (lib/launch/veldez_motion.dart), or the user's own launch screen fades in
+// and plays once. Once that has played and the app is usable, the whole
 // layer fades away; a tap ends it at any moment.
 
 import 'dart:async';
@@ -18,12 +18,12 @@ import '../../launch/custom_launch.dart';
 import '../../launch/launch_media.dart';
 import '../../launch/launch_motion.dart';
 import '../../launch/launch_state.dart';
-import '../../launch/whale_motion.dart';
+import '../../launch/veldez_motion.dart';
 import '../../runtime/runtime_bridge.dart';
 import '../../runtime/runtime_state.dart';
 import '../../state/app_info.dart';
 import '../theme/theme.dart';
-import 'whale_painter.dart';
+import 'veldez_painter.dart';
 
 /// Where the launch screen goes: over everything in the app (MaterialApp.builder), for as long
 /// as [LaunchController.active] has one. Always in the tree, so the app under it keeps its place.
@@ -144,22 +144,22 @@ class LaunchOverlay extends StatefulWidget {
   /// The layer's tap target (a tap skips the launch screen).
   static const skipKey = ValueKey('launch-skip');
 
-  /// The default motion's canvas (lib/ui/launch/whale_painter.dart).
-  static const whaleKey = ValueKey('launch-whale');
+  /// The default motion's canvas (lib/ui/launch/veldez_painter.dart).
+  static const veldezKey = ValueKey('launch-veldez');
 
   @override
   State<LaunchOverlay> createState() => _LaunchOverlayState();
 }
 
 class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateMixin {
-  late final AnimationController _play = AnimationController(vsync: this, duration: WhaleMotion.total);
+  late final AnimationController _play = AnimationController(vsync: this, duration: VeldezMotion.total);
   late final AnimationController _custom = AnimationController(vsync: this, duration: LaunchMotion.customIn);
   late final AnimationController _leave = AnimationController(vsync: this, duration: LaunchMotion.leave);
   late final Animation<double> _shown = ReverseAnimation(CurvedAnimation(parent: _leave, curve: AppMotion.std));
   late final Animation<double> _customShown = CurvedAnimation(parent: _custom, curve: AppMotion.std);
   bool _mediaPlaying = false;
   bool _hushed = false;
-  WhaleScene? _whale;
+  VeldezScene? _veldez;
 
   LaunchController get _c => widget.controller;
 
@@ -191,7 +191,7 @@ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateM
     _play.dispose();
     _custom.dispose();
     _leave.dispose();
-    _whale?.dispose();
+    _veldez?.dispose();
     super.dispose();
   }
 
@@ -215,7 +215,7 @@ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateM
           _startCustom();
         } else if (!_reduced && !_play.isAnimating && _play.value == 0) {
           unawaited(_play.forward().then((_) => _c.motionDone()));
-          // Felt and heard on the whale's timeline (whale_motion.dart), once: a layer remounted
+          // Felt and heard on the launch timeline (veldez_motion.dart), once: a layer remounted
           // mid-motion plays the picture again, not the haptic and sound.
           if (!_c.launchFelt) {
             _c.launchFelt = true;
@@ -260,7 +260,7 @@ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateM
         },
       );
       unawaited(_custom.forward());
-      // No launch haptic or sound: both are timed to the whale's splashes and landing, which a
+      // No launch haptic or sound: both are timed to the default motion's beats, which a
       // picture of the person's own doesn't have; a clip brings its own sound.
     }
   }
@@ -286,11 +286,11 @@ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateM
     final leaving = _c.phase == LaunchPhase.leaving;
     final cover = _c.phase == LaunchPhase.cover;
     final custom = _c.custom;
-    // The default motion, once the system has handed over: the whale. Before it, with 减少动画, or
-    // under the user's own picture: the system's icon, still.
-    final whale = !cover && !_c.showsCustom && !reduced;
-    final scene = whale
-        ? (_whale ??= WhaleScene(
+    // The default motion, once the system has handed over: the Veldez mark. Before it,
+    // with 减少动画, or under the user's own picture: the system's icon, still.
+    final motion = !cover && !_c.showsCustom && !reduced;
+    final scene = motion
+        ? (_veldez ??= VeldezScene(
             dark: snapshot.dark,
             icon: _c.systemIcon ? snapshot.icon : null,
             text: Theme.of(context).textTheme.bodyMedium,
@@ -321,8 +321,8 @@ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateM
                       if (scene != null)
                         RepaintBoundary(
                           child: CustomPaint(
-                            key: LaunchOverlay.whaleKey,
-                            painter: WhalePainter(scene: scene, cover: square, progress: _play),
+                            key: LaunchOverlay.veldezKey,
+                            painter: VeldezPainter(scene: scene, cover: square, progress: _play),
                           ),
                         )
                       else
