@@ -3,20 +3,14 @@ import 'package:flutter/rendering.dart';
 
 import '../../state/app_info.dart';
 import '../theme/theme.dart';
-import 'brand_glyph.g.dart';
+import 'veldez_glyph.dart';
 
-/// The dsh-go mark: a fish tail with its bubble.
+/// The Veldez mark: a mist-glass V with a dusk-purple diamond, in the launcher
+/// icon's 108 grid so it matches the Android icon layers.
 ///
-/// Vector paths generated from the brand masters in `assets/brand/`
-/// (`brand_glyph.g.dart`, by `tool/make_brand_mark.py`), in the launcher icon's
-/// 108 grid, so the mark and the themed launcher layer
-/// (`android/app/src/main/res/drawable/ic_launcher_monochrome.xml`) never drift
-/// apart.
-///
-/// - By default the colour glyph: soft blue and lilac glass, one tuning for light
-///   pages and one for dark, picked by the theme.
+/// - By default the colour glyph, with a tuning for light and one for dark pages.
 /// - [color]: one flat tint (a quiet footer, white on the poster card).
-/// - [tile]: the launcher tile, the glyph on the icon's gradient rounded square.
+/// - [tile]: the launcher tile on the icon's deep-sea-slate rounded square.
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key, this.size = 28, this.color, this.tile = false});
 
@@ -31,15 +25,12 @@ class BrandMark extends StatelessWidget {
   final bool tile;
 
   /// Width / height of the glyph.
-  static const aspect = BrandGlyph.aspect;
+  static const aspect = VeldezGlyph.aspect;
 
   /// The glyph's visual centre, the area centroid of its ink, as fractions of its
   /// width and height from the top left. A little below the box's centre: the body
   /// carries the weight.
-  static final visualCentre = Offset(
-    (BrandGlyph.centroid.dx - BrandGlyph.box.left) / BrandGlyph.box.width,
-    (BrandGlyph.centroid.dy - BrandGlyph.box.top) / BrandGlyph.box.height,
-  );
+  static const visualCentre = VeldezGlyph.visualCentre;
 
   /// How far to move a glyph of height [size] so its visual centre, not its box,
   /// sits on the centre of the space it is centred in.
@@ -78,34 +69,31 @@ class _BrandPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.save();
     if (style == _Style.tile) {
-      const box = BrandGlyph.tileBox;
-      canvas.scale(size.width / box.width, size.height / box.height);
-      canvas.translate(-box.left, -box.top);
-      canvas.drawPath(BrandGlyph.tile, Paint()..shader = BrandGlyph.tileFill);
-      _glass(canvas, dark: true);
+      final r = Radius.circular(size.width * 0.22);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Offset.zero & size, r),
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF242B3B), Color(0xFF12151C)],
+          ).createShader(Offset.zero & size),
+      );
+      _drawGlyph(canvas, Offset.zero & size, dark: true);
     } else {
-      const box = BrandGlyph.box;
-      canvas.scale(size.height / box.height);
-      canvas.translate(-box.left, -box.top);
-      if (style == _Style.mono) {
-        final paint = Paint()..color = color!;
-        canvas.drawPath(BrandGlyph.body, paint);
-        canvas.drawPath(BrandGlyph.bubble, paint);
-      } else {
-        _glass(canvas, dark: style == _Style.dark);
-      }
+      _drawGlyph(canvas, Offset.zero & size, dark: style == _Style.dark, mono: style == _Style.mono ? color : null);
     }
     canvas.restore();
   }
 
-  /// The colour glyph: the tail's gradient over the whole silhouette, the fin (behind
-  /// the stem) and the belly (in front of it) over that, then the bubble.
-  static void _glass(Canvas canvas, {required bool dark}) {
-    canvas
-      ..drawPath(BrandGlyph.body, Paint()..shader = dark ? BrandGlyph.tailDark : BrandGlyph.tailLight)
-      ..drawPath(BrandGlyph.fin, Paint()..shader = dark ? BrandGlyph.finDark : BrandGlyph.finLight)
-      ..drawPath(BrandGlyph.belly, Paint()..shader = dark ? BrandGlyph.bellyDark : BrandGlyph.bellyLight)
-      ..drawPath(BrandGlyph.bubble, Paint()..shader = dark ? BrandGlyph.bubbleDark : BrandGlyph.bubbleLight);
+  static void _drawGlyph(Canvas canvas, Rect rect, {required bool dark, Color? mono}) {
+    final scale = rect.height / VeldezGlyph.box.height;
+    canvas.save();
+    canvas.translate(rect.center.dx, rect.center.dy);
+    canvas.scale(scale);
+    canvas.translate(-54, -54);
+    VeldezGlyph.paintInGrid(canvas, light: !dark, mono: mono);
+    canvas.restore();
   }
 
   @override

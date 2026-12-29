@@ -55,6 +55,12 @@ jobs:
           restore-keys: |
             pub-cache-${{ runner.os }}-${{ runner.arch }}-${{ env.FLUTTER_VERSION }}-
 
+      - name: Keep one debug signing key across builds
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.android/debug.keystore
+          key: veldez-debug-keystore-v1
+
       - name: Restore runtime download cache
         id: runtime-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

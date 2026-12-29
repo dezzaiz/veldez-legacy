@@ -1,50 +1,26 @@
-// Paints Veldez Mobile's launch animation (timeline in lib/launch/veldez_motion.dart).
-// The system's launcher picture is handed over at t=0, so the first frame draws the
-// same icon; it then dissolves into the V monogram and the Veldez wordmark.
+// Paints Veldez Mobile's Mist Glass launch screen (timeline in
+// lib/launch/veldez_motion.dart). Everything is drawn each frame: two glass V
+// arms, a faceted dusk-purple diamond, a hairline and the VELDEZ/mobile
+// lockup. No bitmap assets are needed.
 
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
-import '../../launch/custom_launch.dart';
 import '../../launch/veldez_motion.dart';
-import '../../state/app_info.dart';
 import '../theme/theme.dart';
 
-/// What the Veldez launch keeps between frames: the icon handed over by the system,
-/// the colours for the system's light/dark mode, and the wordmark's letters laid out
-/// once. [dispose] when the launch screen goes.
+/// What the Veldez launch keeps between frames: the system's launcher icon
+/// (for its last handover frame) and the palette for the system's mode.
 class VeldezScene {
-  VeldezScene({required this.dark, this.icon, TextStyle? text}) : _style = (text ?? const TextStyle()).merge(
-    AppType.wordmark(
-      size: VeldezMotion.wordSize,
-      color: dark ? LaunchColors.paper : LaunchColors.ink,
-    ),
-  ) {
-    _letters = [for (final ch in AppInfo.name.split('')) _letter(ch, _style)..layout()];
-    _wordWidth = _letters.fold<double>(0, (sum, letter) => sum + letter.width);
-  }
+  VeldezScene({required this.dark, this.icon, TextStyle? text}) : _text = text;
 
   final bool dark;
-
-  /// The launcher icon as the system's launch window drew it, or null when it drew none.
   final ui.Image? icon;
+  final TextStyle? _text;
 
-  final TextStyle _style;
-  late final List<TextPainter> _letters;
-  late final double _wordWidth;
-
-  static TextPainter _letter(String ch, TextStyle style) => TextPainter(
-    text: TextSpan(text: ch, style: style),
-    textDirection: TextDirection.ltr,
-    textScaler: TextScaler.noScaling,
-  );
-
-  void dispose() {
-    for (final letter in _letters) {
-      letter.dispose();
-    }
-  }
+  void dispose() {}
 }
 
 /// The launch at [progress] (0 → 1 over [VeldezMotion.total]), centred on [cover].
@@ -55,114 +31,447 @@ class VeldezPainter extends CustomPainter {
   final Rect cover;
   final Animation<double> progress;
 
-  Color get _accentA => scene.dark ? VeldezMotion.accentLightBright : VeldezMotion.accentLight;
-  Color get _accentB => scene.dark ? VeldezMotion.accentVioletBright : VeldezMotion.accentViolet;
-
   @override
   void paint(Canvas canvas, Size size) {
-    final t = VeldezMotion.total.inMilliseconds * progress.value;
+    final t = VeldezMotion.total.inMilliseconds / 1000.0 * progress.value;
+    final stage = cover.width / VeldezMotion.iconStage;
     final centre = cover.center;
-    final iconAlpha = 1 - _span(t, VeldezMotion.iconOut.$1, VeldezMotion.iconOut.$2);
-    final icon = scene.icon;
-    if (icon != null && iconAlpha > 0) {
-      final scale = 1 + 0.12 * _span(t, 0, 420);
-      final rect = Rect.fromCenter(center: centre, width: cover.width * scale, height: cover.height * scale);
-      canvas.drawImageRect(
-        icon,
-        Rect.fromLTWH(0, 0, icon.width.toDouble(), icon.height.toDouble()),
-        rect,
-        Paint()
-          ..color = Color.fromRGBO(255, 255, 255, iconAlpha)
-          ..filterQuality = FilterQuality.medium,
-      );
-    }
+    final outro = _easeInQuart(_norm(t, 3.15, 3.78));
+    final globalAlpha = 1.0 - outro;
+    if (globalAlpha <= 0.001) return;
 
-    _glow(canvas, centre, t);
-    _rings(canvas, centre, t);
+    final lift = _easeInOutQuint(_norm(t, 0.98, 1.88));
+    final floatEnv = _easeOutCubic(_norm(t, 1.4, 2.1)) * (1.0 - outro);
+    final floatY = -4.5 * math.sin((t - 1.4) * 1.9) * floatEnv;
+    final logoY = centre.dy - 86.0 * stage * lift + floatY * stage;
 
-    final vHeight = cover.height * 0.58;
-    final vWidth = cover.width * 0.62;
-    final vCentre = Offset(centre.dx, centre.dy - cover.height * 0.08);
-    // A tiny settle after the V is complete.
-    final settle = 1 - 0.04 * (1 - _easeOut(_span(t, 200, 980)));
-    final leftTop = vCentre + Offset(-vWidth * 0.5 * settle, -vHeight * 0.5 * settle);
-    final rightTop = vCentre + Offset(vWidth * 0.5 * settle, -vHeight * 0.5 * settle);
-    final bottom = vCentre + Offset(0, vHeight * 0.5 * settle);
-    final strokeWidth = vWidth * 0.17;
-    final stroke = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..shader = ui.Gradient.linear(leftTop, rightTop, [_accentA, _accentB]);
-    final left = _easeOut(_span(t, VeldezMotion.leftStroke.$1, VeldezMotion.leftStroke.$2));
-    final right = _easeOut(_span(t, VeldezMotion.rightStroke.$1, VeldezMotion.rightStroke.$2));
-    if (left > 0) {
-      canvas.drawLine(leftTop, Offset.lerp(leftTop, bottom, left)!, stroke);
-    }
-    if (right > 0) {
-      canvas.drawLine(rightTop, Offset.lerp(rightTop, bottom, right)!, stroke);
-    }
+    // A gentle darker vignette keeps the stage in deep-sea slate.
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          Offset(centre.dx, centre.dy - 40 * stage),
+          size.longestSide * 0.75,
+          [
+            const Color.fromRGBO(10, 13, 19, 0.0),
+            const Color.fromRGBO(10, 13, 19, 0.28 * globalAlpha),
+          ],
+        ),
+    );
 
-    _wordmark(canvas, centre, vHeight, t);
+    canvas.save();
+    canvas.translate(centre.dx, logoY);
+    canvas.scale(stage);
+
+    _bloom(canvas, t, globalAlpha);
+    _ring(canvas, t, globalAlpha, lift);
+
+    // The logo transform (scale for the outro). The arms and diamond are
+    // positioned relative to the logo centre (0, 0).
+    canvas.save();
+    canvas.scale(1.0 + 0.028 * outro);
+    _arms(canvas, t, globalAlpha);
+    _diamond(canvas, t, globalAlpha);
+    canvas.restore();
+
+    _hairline(canvas, t, globalAlpha);
+    _text(canvas, t, globalAlpha);
+    canvas.restore();
   }
 
-  void _glow(Canvas canvas, Offset centre, double t) {
-    final alpha = _easeOut(_span(t, VeldezMotion.glow.$1, VeldezMotion.glow.$2)) * 0.16;
-    if (alpha <= 0) return;
-    final radius = cover.width * 1.25;
-    final paint = Paint()
-      ..shader = ui.Gradient.radial(
-        centre,
-        radius,
-        [_accentB.withValues(alpha: alpha), _accentA.withValues(alpha: alpha * 0.35), _accentA.withValues(alpha: 0)],
-        [0, 0.45, 1],
-      );
-    canvas.drawCircle(centre, radius, paint);
+  void _bloom(Canvas canvas, double t, double alpha) {
+    final bloom = _easeOutCubic(_norm(t, 0.10, 1.35)) * alpha;
+    if (bloom <= 0.004) return;
+    final breath = 1.0 + 0.045 * math.sin(t * 2.0);
+    canvas.drawCircle(
+      Offset.zero,
+      480 * breath,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          Offset.zero,
+          480 * breath,
+          [
+            Color.fromRGBO(64, 74, 94, 0.32 * bloom),
+            Color.fromRGBO(46, 54, 74, 0.13 * bloom),
+            const Color.fromRGBO(26, 31, 41, 0.0),
+          ],
+          [0.0, 0.48, 1.0],
+        ),
+    );
+    canvas.drawCircle(
+      const Offset(0, -92),
+      240 * breath,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          const Offset(0, -92),
+          240 * breath,
+          [
+            Color.fromRGBO(190, 174, 222, 0.15 * bloom),
+            Color.fromRGBO(107, 87, 143, 0.045 * bloom),
+            const Color.fromRGBO(107, 87, 143, 0.0),
+          ],
+          [0.0, 0.55, 1.0],
+        ),
+    );
   }
 
-  void _rings(Canvas canvas, Offset centre, double t) {
-    final p = _span(t, VeldezMotion.rings.$1, VeldezMotion.rings.$2);
+  void _ring(Canvas canvas, double t, double alpha, double lift) {
+    final p = _easeOutExpo(_norm(t, 0.04, 1.15));
     if (p <= 0 || p >= 1) return;
-    final fade = _easeOut(p) * (1 - p);
-    for (var i = 0; i < 2; i++) {
-      final local = _span(t, VeldezMotion.rings.$1 + i * 170, VeldezMotion.rings.$2 + i * 170);
-      if (local <= 0 || local >= 1) continue;
-      final radius = cover.width * (0.18 + 0.38 * _easeOut(local) + i * 0.06);
-      canvas.drawCircle(
-        centre,
-        radius,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.2
-          ..color = _accentB.withValues(alpha: 0.42 * fade),
-      );
-    }
+    final r = 38 + 310 * p;
+    final a = (math.pow(1 - p, 1.8) * 0.20 * alpha).toDouble();
+    canvas.drawCircle(
+      Offset(0, -50 * (1 - lift)),
+      r,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5 * (1 - 0.55 * p)
+        ..color = Color.fromRGBO(190, 174, 222, a),
+    );
   }
 
-  void _wordmark(Canvas canvas, Offset centre, double vHeight, double t) {
-    final baseY = centre.dy - cover.height * 0.08 + vHeight * 0.5 + 27;
-    final left = centre.dx - scene._wordWidth / 2;
-    var x = left;
-    for (var i = 0; i < scene._letters.length; i++) {
-      final letter = scene._letters[i];
-      final start = VeldezMotion.wordStart + i * VeldezMotion.wordGap;
-      final p = _easeOut(_span(t, start, start + VeldezMotion.wordRise));
-      if (p > 0) {
-        // TextPainter paints its own colour; opacity is applied with a transparent layer.
-        canvas.saveLayer(
-          Rect.fromLTWH(x - 2, baseY - 4, letter.width + 4, letter.height + 12),
-          Paint()..color = Colors.white.withValues(alpha: p),
-        );
-        letter.paint(canvas, Offset(x, baseY + 9 * (1 - p)));
+  void _arms(Canvas canvas, double t, double alpha) {
+    const left = [Offset(-178, -158), Offset(-92, -158), Offset(44, 156), Offset(-42, 156)];
+    const right = [Offset(92, -158), Offset(178, -158), Offset(42, 156), Offset(-44, 156)];
+    final pLeft = _easeOutExpo(_norm(t, 0.20, 1.12));
+    final pRight = _easeOutExpo(_norm(t, 0.28, 1.20));
+    final leftAlpha = _easeOutCubic(_norm(t, 0.20, 0.62)) * alpha;
+    final rightAlpha = _easeOutCubic(_norm(t, 0.28, 0.70)) * alpha;
+    final sheen1 = _norm(t, 0.90, 1.65);
+    final sheen2 = _norm(t, 2.25, 3.05);
+
+    void drawArm(List<Offset> pts, {required double dx, required double dy, required double rot, required double a, required bool light}) {
+      if (a <= 0.01) return;
+      canvas.save();
+      canvas.translate(dx, dy);
+      canvas.rotate(rot);
+      final path = _roundedPoly(pts, 15);
+
+      // Soft feathered shadow.
+      for (final (ox, oy, sc, sa) in [
+        (0.0, 10.0, 1.0, 0.16),
+        (0.0, 18.0, 1.02, 0.12),
+        (0.0, 28.0, 1.045, 0.08),
+      ]) {
+        canvas.save();
+        canvas.translate(ox, oy);
+        canvas.scale(sc, sc);
+        canvas.drawPath(path, Paint()..color = Color.fromRGBO(4, 6, 13, sa * a));
         canvas.restore();
       }
-      x += letter.width;
+
+      final fill = light
+          ? ui.Gradient.linear(
+              const Offset(-165, -158),
+              const Offset(40, 156),
+              [
+                Color.fromARGB((0.95 * a * 255).round(), 245, 249, 254),
+                Color.fromARGB((0.87 * a * 255).round(), 219, 227, 240),
+                Color.fromARGB((0.83 * a * 255).round(), 186, 199, 219),
+              ],
+            )
+          : ui.Gradient.linear(
+              const Offset(145, -158),
+              const Offset(-22, 156),
+              [
+                Color.fromARGB((0.78 * a * 255).round(), 176, 189, 209),
+                Color.fromARGB((0.66 * a * 255).round(), 138, 150, 176),
+                Color.fromARGB((0.78 * a * 255).round(), 166, 181, 204),
+              ],
+            );
+      canvas.drawPath(path, Paint()..shader = fill);
+
+      // Specular sheen sweeps, clipped to the arm by its own path.
+      for (final (p, strength) in [(sheen1, 0.44), (sheen2, 0.22)]) {
+        if (p <= 0 || p >= 1) continue;
+        final sp = _easeInOutCubic(p);
+        final sx = -350 + 700 * sp;
+        canvas.drawPath(
+          path,
+          Paint()
+            ..shader = ui.Gradient.linear(
+              Offset(sx - 105, -185),
+              Offset(sx + 105, 185),
+              [
+                const Color.fromRGBO(255, 255, 255, 0.0),
+                Color.fromRGBO(255, 255, 255, strength * a),
+                const Color.fromRGBO(255, 255, 255, 0.0),
+              ],
+            ),
+        );
+      }
+
+      final rimStart = light ? const Offset(-178, -158) : const Offset(178, -158);
+      final rimEnd = light ? const Offset(44, 156) : const Offset(-44, 156);
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.3
+          ..shader = ui.Gradient.linear(
+            rimStart,
+            rimEnd,
+            light
+                ? [
+                    Color.fromRGBO(255, 255, 255, 0.90 * a),
+                    Color.fromRGBO(227, 235, 247, 0.38 * a),
+                    Color.fromRGBO(245, 250, 255, 0.68 * a),
+                  ]
+                : [
+                    Color.fromRGBO(247, 250, 255, 0.66 * a),
+                    Color.fromRGBO(209, 219, 240, 0.24 * a),
+                    Color.fromRGBO(237, 245, 255, 0.50 * a),
+                  ],
+          ),
+      );
+      canvas.restore();
+    }
+
+    drawArm(
+      right,
+      dx: 76.0 * (1 - pRight),
+      dy: -96.0 * (1 - pRight),
+      rot: 0.055 * (1 - pRight),
+      a: rightAlpha,
+      light: false,
+    );
+    drawArm(
+      left,
+      dx: -76.0 * (1 - pLeft),
+      dy: -96.0 * (1 - pLeft),
+      rot: -0.055 * (1 - pLeft),
+      a: leftAlpha,
+      light: true,
+    );
+
+    // Overlap: the front arm's lower triangle catches a soft refraction.
+    final overlap = math.min(leftAlpha, rightAlpha) * _easeOutCubic(_norm(t, 0.52, 1.08));
+    if (overlap > 0.01) {
+      canvas.save();
+      canvas.clipPath(_roundedPoly(left, 15));
+      canvas.clipPath(_roundedPoly(right, 15));
+      canvas.drawRect(
+        const Rect.fromLTRB(-100, 32, 100, 160),
+        Paint()
+          ..shader = ui.Gradient.linear(
+            const Offset(0, 32),
+            const Offset(0, 156),
+            [
+              Color.fromRGBO(194, 204, 224, 0.34 * overlap),
+              Color.fromRGBO(240, 245, 255, 0.44 * overlap),
+            ],
+          ),
+      );
+      canvas.drawLine(
+        const Offset(0, 48),
+        const Offset(-44, 156),
+        Paint()
+          ..color = Color.fromRGBO(255, 255, 255, 0.58 * overlap)
+          ..strokeWidth = 1.8,
+      );
+      canvas.restore();
     }
   }
 
-  static double _span(double t, double a, double b) => ((t - a) / (b - a)).clamp(0.0, 1.0).toDouble();
-  static double _easeOut(double x) => Curves.easeOutCubic.transform(x);
+  void _diamond(Canvas canvas, double t, double alpha) {
+    final p = _norm(t, 0.08, 0.78);
+    if (p <= 0.001) return;
+    var scale = _easeOutBackSoft(p);
+    final rot = -0.26 * (1 - _easeOutExpo(p));
+    final pulse = 1 + 0.028 * math.sin(math.max(0.0, t - 1.3) * 2.6) * _norm(t, 1.3, 1.8);
+    scale *= pulse;
+    final a = _easeOutCubic(_norm(t, 0.08, 0.42)) * alpha;
+    const r = 33.0;
+
+    canvas.save();
+    canvas.translate(0, -110);
+    canvas.rotate(rot);
+    canvas.scale(scale, scale);
+
+    final diamond = _roundedPoly(const [Offset(0, -r), Offset(r, 0), Offset(0, r), Offset(-r, 0)], 4.5);
+
+    canvas.drawPath(
+      diamond.shift(const Offset(0, 8)),
+      Paint()..color = Color.fromRGBO(10, 8, 23, 0.32 * a),
+    );
+    canvas.drawPath(
+      diamond,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          const Offset(-r, -r),
+          const Offset(r, r),
+          [
+            Color.fromRGBO(230, 219, 250, 0.98 * a),
+            Color.fromRGBO(190, 174, 222, 0.95 * a),
+            Color.fromRGBO(135, 115, 179, 0.95 * a),
+          ],
+        ),
+    );
+
+    // Facets: a light upper-left and a shadowed lower-right face.
+    final upperLeft = Path()
+      ..moveTo(0, -r)
+      ..lineTo(0, 0)
+      ..lineTo(-r, 0)
+      ..close();
+    canvas.drawPath(upperLeft, Paint()..color = Color.fromRGBO(255, 255, 255, 0.34 * a));
+    final lowerRight = Path()
+      ..moveTo(r, 0)
+      ..lineTo(0, r)
+      ..lineTo(0, 0)
+      ..close();
+    canvas.drawPath(lowerRight, Paint()..color = Color.fromRGBO(71, 51, 112, 0.24 * a));
+    final ri = r * 0.42;
+    final table = Path()
+      ..moveTo(0, -ri)
+      ..lineTo(ri, 0)
+      ..lineTo(0, ri)
+      ..lineTo(-ri, 0)
+      ..close();
+    canvas.drawPath(table, Paint()..color = Color.fromRGBO(245, 237, 255, 0.36 * a));
+
+    canvas.drawPath(
+      diamond,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..color = Color.fromRGBO(255, 250, 255, 0.66 * a),
+    );
+    canvas.restore();
+  }
+
+  void _hairline(Canvas canvas, double t, double alpha) {
+    final p = _easeOutExpo(_norm(t, 1.08, 1.78));
+    if (p <= 0.005) return;
+    final w = 132.0 * p;
+    canvas.drawLine(
+      Offset(-w, 228),
+      Offset(w, 228),
+      Paint()
+        ..strokeWidth = 1.5
+        ..shader = ui.Gradient.linear(
+          Offset(-w, 228),
+          Offset(w, 228),
+          [
+            const Color.fromRGBO(190, 174, 222, 0.0),
+            Color.fromRGBO(190, 174, 222, 0.52 * p * alpha),
+            const Color.fromRGBO(190, 174, 222, 0.0),
+          ],
+          [0.0, 0.5, 1.0],
+        ),
+    );
+  }
+
+  void _text(Canvas canvas, double t, double alpha) {
+    final style = (scene._text ?? const TextStyle()).merge(AppType.wordmark(color: VeldezMotion.mistLight));
+    _tracked(
+      canvas,
+      VeldezMotion.wordmark,
+      t,
+      alpha,
+      start: 1.06,
+      end: 1.88,
+      baseY: 260,
+      size: VeldezMotion.wordmarkSize,
+      trackingFrom: 34,
+      trackingTo: 22,
+      rise: 30,
+      opacity: 1.0,
+      style: style,
+      color: const Color(0xFFE8EBF2),
+      weight: FontWeight.w600,
+    );
+    _tracked(
+      canvas,
+      VeldezMotion.subtitle,
+      t,
+      alpha,
+      start: 1.26,
+      end: 2.08,
+      baseY: 364,
+      size: VeldezMotion.subtitleSize,
+      trackingFrom: 22,
+      trackingTo: 16,
+      rise: 20,
+      opacity: 0.90,
+      style: style,
+      color: const Color(0xFFBAC3D4),
+      weight: FontWeight.w500,
+    );
+  }
+
+  void _tracked(
+    Canvas canvas,
+    String text,
+    double t,
+    double alpha, {
+    required double start,
+    required double end,
+    required double baseY,
+    required double size,
+    required double trackingFrom,
+    required double trackingTo,
+    required double rise,
+    required double opacity,
+    required TextStyle style,
+    required Color color,
+    required FontWeight weight,
+  }) {
+    final p = _easeOutExpo(_norm(t, start, end));
+    if (p <= 0.004) return;
+    final a = _easeOutCubic(_norm(t, start, start + 0.5)) * opacity * alpha;
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: style.copyWith(
+          fontSize: size,
+          letterSpacing: trackingFrom - (trackingFrom - trackingTo) * p,
+          color: color.withValues(alpha: a),
+          fontWeight: weight,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+      textScaler: TextScaler.noScaling,
+    )..layout();
+    painter.paint(canvas, Offset(-painter.width / 2, baseY + rise * (1 - p)));
+  }
+
+  static Path _roundedPoly(List<Offset> pts, double radius) {
+    final path = Path();
+    final n = pts.length;
+    for (var i = 0; i < n; i++) {
+      final prev = pts[(i - 1 + n) % n];
+      final curr = pts[i];
+      final next = pts[(i + 1) % n];
+      final v1 = prev - curr;
+      final v2 = next - curr;
+      final l1 = v1.distance;
+      final l2 = v2.distance;
+      final r = math.min(radius, math.min(l1 * 0.4, l2 * 0.4));
+      final p1 = curr + v1 / l1 * r;
+      final p2 = curr + v2 / l2 * r;
+      if (i == 0) {
+        path.moveTo(p1.dx, p1.dy);
+      } else {
+        path.lineTo(p1.dx, p1.dy);
+      }
+      path.quadraticBezierTo(curr.dx, curr.dy, p2.dx, p2.dy);
+    }
+    path.close();
+    return path;
+  }
+
+  static double _norm(double t, double a, double b) => b <= a ? (t >= b ? 1 : 0) : ((t - a) / (b - a)).clamp(0.0, 1.0).toDouble();
+  static double _easeOutExpo(double x) =>
+      x <= 0 ? 0 : x >= 1 ? 1 : ((1 - math.pow(2, -9.5 * x)) / (1 - math.pow(2, -9.5))).toDouble();
+  static double _easeOutCubic(double x) => (1 - math.pow(1 - x, 3)).toDouble();
+  static double _easeInOutCubic(double x) => (x < 0.5 ? 4 * x * x * x : 1 - math.pow(-2 * x + 2, 3) / 2).toDouble();
+  static double _easeInOutQuint(double x) => (x < 0.5 ? 16 * math.pow(x, 5) : 1 - math.pow(-2 * x + 2, 5) / 2).toDouble();
+  static double _easeInQuart(double x) => math.pow(x, 4).toDouble();
+  static double _easeOutBackSoft(double x) {
+    final t = x - 1;
+    return 1 + t * t * (1.85 * t + 0.85);
+  }
 
   @override
   bool shouldRepaint(VeldezPainter old) => old.scene != scene || old.cover != cover || old.progress != progress;

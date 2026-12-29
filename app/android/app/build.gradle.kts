@@ -196,6 +196,13 @@ android {
     }
 
     signingConfigs {
+        getByName("debug") {
+            // Some ROM installers still require the JAR (v1) signature even though
+            // minSdk 26 would allow v2 alone. Keep all three schemes on the key.
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+        }
         if (!keyProps.isEmpty) {
             create("release") {
                 storeFile = keyProps.getProperty("storeFile")?.let { file(it) }
