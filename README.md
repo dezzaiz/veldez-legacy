@@ -44,7 +44,7 @@ flutter pub get --enforce-lockfile
 printf 'sdk.dir=%s\nflutter.sdk=%s\n' "$ANDROID_HOME" "$FLUTTER_ROOT" > android/local.properties
 cd ..
 
-DSH_MAVEN_MIRRORS=0 bash tooling/build-apk.sh --no-companion --no-star -f arm64
+bash tooling/build-apk.sh --no-companion --no-star -f arm64
 ```
 
 APK akan berada di `app/build/app/outputs/flutter-apk/app-arm64-release.apk`.
