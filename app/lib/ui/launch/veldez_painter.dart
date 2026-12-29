@@ -57,7 +57,6 @@ class VeldezPainter extends CustomPainter {
 
   Color get _accentA => scene.dark ? VeldezMotion.accentLightBright : VeldezMotion.accentLight;
   Color get _accentB => scene.dark ? VeldezMotion.accentVioletBright : VeldezMotion.accentViolet;
-  Color get _ink => scene.dark ? LaunchColors.paper : LaunchColors.ink;
 
   @override
   void paint(Canvas canvas, Size size) {
