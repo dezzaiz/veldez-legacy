@@ -11,6 +11,7 @@
 //   2.25–3.05  a second sheen crosses the arms
 //   3.15–3.78  the whole layer dissolves as the app takes over
 //   3.80       end; the overlay fades back to the app
+import 'dart:ui' show Color;
 
 abstract final class VeldezMotion {
   static const total = Duration(milliseconds: 3800);

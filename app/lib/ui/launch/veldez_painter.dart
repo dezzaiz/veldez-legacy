@@ -54,7 +54,7 @@ class VeldezPainter extends CustomPainter {
           size.longestSide * 0.75,
           [
             const Color.fromRGBO(10, 13, 19, 0.0),
-            const Color.fromRGBO(10, 13, 19, 0.28 * globalAlpha),
+            Color.fromRGBO(10, 13, 19, 0.28 * globalAlpha),
           ],
         ),
     );
