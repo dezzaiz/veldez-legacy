@@ -100,7 +100,11 @@ jobs:
       - name: Build the Veldez APK
         env:
           DSH_MAVEN_MIRRORS: '0'
-        run: bash tooling/build-apk.sh --no-companion --no-star -f arm64
+        run: |
+          set -euo pipefail
+          # The hosted image exports an older NDK here; the native helpers pin 28.2.
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          bash tooling/build-apk.sh --no-companion --no-star -f arm64
 
       - name: Name the artifact
         run: |
