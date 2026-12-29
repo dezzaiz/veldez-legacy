@@ -1,46 +1,65 @@
 # Veldez Mobile
 
-Veldez Mobile adalah fork/rebrand dari [dsh-go](https://github.com/ccch1mneyyy/dsh-Go)
-(snapshot `main` commit `8d197d8`): aplikasi Flutter Android untuk DeepSeek Harness di ponsel. Nama tampilan diganti
-menjadi **Veldez**; fitur hudup tetap diambil langsung dari source upstream,
-termasuk **tema**, **pet/kompanion**, dan katalog komunitas.
+Aplikasi Android untuk menjalankan agen AI langsung di ponsel. Chat, kendalikan perangkat, sambungkan ke komputer, dan personalisasi tampilan — semuanya dari satu aplikasi.
 
-## Yang berubah dari dsh-go
+## Fitur
 
-- Nama aplikasi: `Veldez` (launcher, notifikasi, UI, dialog).
-- `applicationId`: `com.veldez.mobile` — bisa terpasang berdampingan dengan dsh-go.
-- Update APK otomatis ke dsh-go dimatikan (`updatesDisabled` di
-  `app/lib/update/update_config.dart`), jadi aplikasi tidak akan memasang APK
-  dsh-go yang ditandatangani kunci berbeda.
-- URL katalog komunitas (tema/pet/workshop) tetap menunjuk repo upstream, supaya
-  isi komunitas yang sudah ada tetap bisa diakses.
-- Package internal Kotlin (`io.github.ccch1mneyyy.dsh_app`) tidak di-rename; ini
-  hanya namespace compile-time dan tidak terlihat pengguna.
+- **Agen AI di ponsel** — jalankan percakapan dan tugas langsung di perangkat, tanpa perlu server terpisah.
+- **Remote desktop** — hubungkan Veldez ke komputer dan kendalikan dari mana saja.
+- **Kontrol perangkat** — aksesibilitas, tugas latar belakang, Shizuku/ADB, dan kontrol layar.
+- **Tema** — beberapa tema bawaan dan kustomisasi tampilan aplikasi.
+- **Pet & kompanion** — karakter interaktif dan kompanion yang tampil di layar.
+- **Plugin** — dukungan plugin lokal dan katalog komunitas.
+- **Suara & visual** — input suara, balasan visual, dan kartu interaktif.
+- **Multi-bahasa** — antarmuka tersedia dalam banyak bahasa.
 
-## Build lewat GitHub Actions
+## Unduh
 
-Workflow: `.github/workflows/build-veldez.yml`.
+APK rilis tersedia di halaman [Releases](https://github.com/dezzaiz/veldez-mobile/releases).
 
-- Push ke `main` atau jalankan manual **Actions → Build Veldez Mobile → Run workflow**.
-- Hasil: artifact `veldez-mobile-arm64` berisi
-  `veldez-mobile-arm64.apk` dan file SHA-256.
-- Push tag `vX.Y.Z` (mis. `v2.3.4`) akan membuat GitHub Release dan melampirkan APK.
-- APK release dibangun dengan debug key karena repo ini tidak menyimpan keystore
-  produksi. Untuk distribusi publik, tambahkan keystore dan signing config sendiri.
+- Paket: `veldez-mobile-arm64.apk` (arm64)
+- Checksum: `veldez-mobile-arm64.apk.sha256`
+- APK rilis saat ini ditandatangani dengan debug key untuk pemasangan manual (sideload).
 
-Build lokal (butuh Flutter `3.47.7`, Node `24.22.3`, Java 17, Gradle `9.3.1`,
-Android SDK + NDK `28.2.13676358`):
+## Build
+
+### GitHub Actions
+
+Workflow ada di `.github/workflows/build-veldez.yml`.
+
+- Push ke `main` atau jalankan manual lewat **Actions → Build Veldez Mobile → Run workflow**.
+- Hasil build diunggah sebagai artifact `veldez-mobile-arm64`.
+- Push tag `vX.Y.Z` akan membuat GitHub Release dan melampirkan APK.
+- Build berjalan di runner `ubuntu-24.04` dan menyiapkan Flutter, Node, Java, Gradle, Android SDK, serta NDK yang dibutuhkan.
+
+### Lokal
+
+Kebutuhan: Flutter `3.47.7`, Node `24.22.3`, Java 17, Gradle `9.3.1`, Android SDK, dan NDK `28.2.13676358`.
 
 ```sh
 bash runtime/build-runtime.sh arm64-v8a
-cd app && flutter pub get --enforce-lockfile
+
+cd app
+flutter pub get --enforce-lockfile
 printf 'sdk.dir=%s\nflutter.sdk=%s\n' "$ANDROID_HOME" "$FLUTTER_ROOT" > android/local.properties
 cd ..
+
 DSH_MAVEN_MIRRORS=0 bash tooling/build-apk.sh --no-companion --no-star -f arm64
+```
+
+APK akan berada di `app/build/app/outputs/flutter-apk/app-arm64-release.apk`.
+
+## Struktur
+
+```text
+app/        aplikasi Flutter (UI, state, host Android)
+packages/   paket Dart internal
+runtime/    runtime agen dan bridge
+tooling/    skrip build dan helper
+sdk/        plugin SDK
+market/     katalog plugin dan tema
 ```
 
 ## Lisensi
 
-Source upstream berlisensi AGPL-3.0; lihat [LICENSE](LICENSE) dan
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Kredit untuk pembuat asli
-dsh-go tetap berlaku.
+Proyek ini dilisensikan di bawah **AGPL-3.0**. Lihat [LICENSE](LICENSE) untuk teks lengkapnya.
